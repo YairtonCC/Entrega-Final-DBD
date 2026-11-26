@@ -1,0 +1,148 @@
+DROP TABLE IF EXISTS movimiento CASCADE;
+DROP TABLE IF EXISTS cuenta CASCADE;
+DROP TABLE IF EXISTS organizacion CASCADE;
+DROP TABLE IF EXISTS persona CASCADE;
+DROP TABLE IF EXISTS sucursal CASCADE;
+DROP TABLE IF EXISTS cliente CASCADE;
+
+CREATE TABLE cliente (
+    id_cliente SERIAL PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    direccion VARCHAR(200) NOT NULL
+);
+
+INSERT INTO cliente (nombre, direccion) VALUES
+('Juan Pérez', 'Cra 10 #23-45'),
+('Ana Gómez', 'Calle 50 #12-34'),
+('Stiven Gómez', 'Av 30 #45-67'),
+('Daniel González', 'Cra 20 #99-10'),
+('Natalia Peláez', 'Av 40 #12-34'),
+('TechCorp', 'Av 30 #45-67'),
+('BancoCentral', 'Cra 12 #34-56'),
+('AgroExport', 'Calle 80 #10-20'),
+('Constructora Andes', 'Cra 15 #22-11'),
+('Universidad del Norte', 'Av 5 #33-44');
+
+CREATE TABLE persona (
+    id_cliente INT PRIMARY KEY REFERENCES cliente(id_cliente),
+    fecha_nacimiento DATE NOT NULL,
+    genero VARCHAR(20)
+);
+
+INSERT INTO persona (id_cliente, fecha_nacimiento, genero) VALUES
+(1, '1990-05-10', 'M'),
+(2, '1985-03-22', 'F'),
+(3, '1993-10-01', 'M'),
+(4, '1975-11-03', 'F'),
+(5, '2000-05-22', 'M');
+
+CREATE TABLE organizacion (
+    id_cliente INT PRIMARY KEY REFERENCES cliente(id_cliente),
+    tipo_organizacion VARCHAR(50),
+    numero_empleados INT
+);
+
+INSERT INTO organizacion (id_cliente, tipo_organizacion, numero_empleados) VALUES
+(6, 'Tecnología', 120),
+(7, 'Financiera', 300),
+(8, 'Agrícola', 80),
+(9, 'Construcción', 200),
+(10, 'Educativa', 500);
+
+CREATE TABLE sucursal (
+    id_sucursal SERIAL PRIMARY KEY,
+    direccion VARCHAR(200),
+    telefono VARCHAR(20),
+    ciudad VARCHAR(100)
+);
+
+INSERT INTO sucursal (direccion, telefono, ciudad) VALUES
+('Calle 123 #45-67', '3001234567', 'Medellín'),
+('Carrera 45 #12-34', '3019876543', 'Bogotá'),
+('Av 30 #56-78', '3025554444', 'Cali'),
+('Cra 12 #34-56', '3036667777', 'Barranquilla'),
+('Calle 80 #10-20', '3048889999', 'Cartagena'),
+('Av 7 #22-33', '3051112222', 'Bucaramanga'),
+('Cra 50 #44-55', '3063334444', 'Pereira'),
+('Calle 60 #66-77', '3075556666', 'Manizales'),
+('Av 100 #88-99', '3087778888', 'Santa Marta'),
+('Cra 20 #11-22', '3099990000', 'Cúcuta');
+
+CREATE TABLE cuenta (
+    id_cuenta SERIAL PRIMARY KEY,
+    saldo_actual NUMERIC(10,2),
+    saldo_promedio NUMERIC(10,2),
+    tipo_cuenta VARCHAR(50),
+    id_cliente INT REFERENCES cliente(id_cliente),
+    id_sucursal INT REFERENCES sucursal(id_sucursal)
+);
+
+INSERT INTO cuenta (saldo_actual, saldo_promedio, tipo_cuenta, id_cliente, id_sucursal) VALUES
+(5000, 4500, 'Ahorro', 1, 1),
+(12000, 11000, 'Corriente', 2, 2),
+(8000, 7500, 'Ahorro', 3, 3),
+(15000, 14000, 'Corriente', 4, 4),
+(2000, 1800, 'Ahorro', 5, 5),
+(25000, 24000, 'Corriente', 6, 6),
+(50000, 48000, 'Corriente', 7, 7),
+(18000, 17000, 'Ahorro', 8, 8),
+(35000, 34000, 'Corriente', 9, 9),
+(60000, 58000, 'Corriente', 10, 10);
+
+CREATE TABLE movimiento (
+    id_movimiento SERIAL PRIMARY KEY,
+    id_cuenta INT NOT NULL REFERENCES cuenta(id_cuenta),
+    fecha_movimiento DATE NOT NULL,
+    valor NUMERIC(10,2) NOT NULL,
+    tipo_movimiento VARCHAR(20) NOT NULL
+);
+
+INSERT INTO movimiento (id_cuenta, fecha_movimiento, valor, tipo_movimiento) VALUES
+(1, CURRENT_DATE - INTERVAL '10 days', 1200, 'DEPOSITO'),
+(1, CURRENT_DATE - INTERVAL '25 days', 800, 'RETIRO'),
+(1, CURRENT_DATE - INTERVAL '50 days', 1500, 'DEPOSITO'),
+(2, CURRENT_DATE - INTERVAL '15 days', 3000, 'DEPOSITO'),
+(2, CURRENT_DATE - INTERVAL '45 days', 2000, 'RETIRO'),
+(3, CURRENT_DATE - INTERVAL '20 days', 1000, 'DEPOSITO'),
+(5, CURRENT_DATE - INTERVAL '120 days', 500, 'RETIRO'),
+(7, CURRENT_DATE - INTERVAL '5 days', 10000, 'DEPOSITO'),
+(7, CURRENT_DATE - INTERVAL '18 days', 5000, 'RETIRO'),
+(7, CURRENT_DATE - INTERVAL '35 days', 8000, 'DEPOSITO'),
+(7, CURRENT_DATE - INTERVAL '60 days', 4000, 'DEPOSITO');
+
+
+select
+c.id_cliente,
+c.nombre,
+count(m.id_movimiento) as total_movimientos_3m,
+sum(m.valor)as volumen_operado_3m,
+case
+when count (m.id_movimiento)>=3 then 'ALTA FRECUENCIA'
+when count (m.id_movimiento)= 2 then 'MEDIA FRECUENCIA'
+ELSE 'BAJA FRECUENCIA'
+end as nivel_frecuencia
+from
+cliente c
+join cuenta cu on c.id_cliente = cu.id_cliente
+join movimiento m on cu.id_cuenta = m.id_cuenta
+where m.fecha_movimiento >= current_date - interval '3 months'
+group by c.id_cliente, c.nombre
+order by total_movimientos_3m desc, volumen_operado_3m desc;
+
+
+select
+c.id_cliente,
+c.nombre,
+cu.tipo_cuenta,
+
+sum(cu.saldo_actual)as saldo_total,
+case
+when sum(cu.saldo_actual)>=30000 then 'ALTO SALDO'
+when sum (cu.saldo_actual)>=10000 then 'SALDO MEDIO'
+else 'BAJO SALDO'
+end as clasification_cliente
+From cliente c
+join cuenta cu on c.id_cliente = cu.id_cliente
+group by c.id_cliente, c.nombre, cu.tipo_cuenta
+order by saldo_total desc;
+
